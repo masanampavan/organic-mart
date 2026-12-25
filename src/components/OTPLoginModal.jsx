@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Phone, ShieldCheck, Timer, RefreshCcw, ArrowRight } from 'lucide-react';
 
-const OTPLoginModal = ({ isOpen, onClose, onLoginSuccess }) => {
+const OTPLoginModal = ({ isOpen, onClose, onLoginSuccess, standalone = false }) => {
   const [phone, setPhone] = useState('');
   const [otp, setOtp] = useState('');
   const [ownerPassword, setOwnerPassword] = useState('');
@@ -134,14 +134,16 @@ const OTPLoginModal = ({ isOpen, onClose, onLoginSuccess }) => {
 
   return (
     <AnimatePresence>
-      <div className="fixed inset-0 z-[2000] flex items-center justify-center p-4">
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          onClick={onClose}
-          className="absolute inset-0 bg-black/80 backdrop-blur-md"
-        />
+      <div className={`fixed inset-0 z-[2000] flex items-center justify-center p-4 ${standalone ? 'bg-dark-900' : ''}`}>
+        {!standalone && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={onClose}
+            className="absolute inset-0 bg-black/80 backdrop-blur-md"
+          />
+        )}
         
         <motion.div
           initial={{ opacity: 0, scale: 0.9, y: 20 }}
@@ -153,12 +155,14 @@ const OTPLoginModal = ({ isOpen, onClose, onLoginSuccess }) => {
           <div className="absolute -top-24 -right-24 w-48 h-48 bg-emerald-500/10 rounded-full blur-3xl" />
           <div className="absolute -bottom-24 -left-24 w-48 h-48 bg-gold-500/10 rounded-full blur-3xl" />
 
-          <button
-            onClick={onClose}
-            className="absolute top-6 right-6 p-2 text-emerald-100/40 hover:text-white hover:bg-white/5 rounded-full transition-all"
-          >
-            <X size={20} />
-          </button>
+          {!standalone && (
+            <button
+              onClick={onClose}
+              className="absolute top-6 right-6 p-2 text-emerald-100/40 hover:text-white hover:bg-white/5 rounded-full transition-all"
+            >
+              <X size={20} />
+            </button>
+          )}
 
           <div className="text-center mb-8">
             <div className="w-16 h-16 bg-emerald-500/10 rounded-2xl flex items-center justify-center mx-auto mb-4 border border-emerald-500/20">
@@ -172,7 +176,7 @@ const OTPLoginModal = ({ isOpen, onClose, onLoginSuccess }) => {
             </div>
             <h2 className="text-2xl font-bold mb-2">
               {step === 'phone' ? (
-                <>Welcome <span className="gold-text">Back!</span></>
+                standalone ? <>Sign in to <span className="gold-text">Pure Harvest</span></> : <>Welcome <span className="gold-text">Back!</span></>
               ) : step === 'otp' ? (
                 <>Verify <span className="gold-text">Identity</span></>
               ) : (

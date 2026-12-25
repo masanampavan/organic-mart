@@ -1,10 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { useNavigate } from 'react-router-dom';
+import { Navigate } from 'react-router-dom';
 import { Edit2, Save, X, Trash2, Package, List, CheckCircle, Clock, Truck, LogOut, Settings as SettingsIcon } from 'lucide-react';
 
 const Admin = () => {
-  const navigate = useNavigate();
   const [products, setProducts] = useState([]);
   const [orders, setOrders] = useState([]);
   const [activeTab, setActiveTab] = useState('products');
@@ -27,13 +26,6 @@ const Admin = () => {
   const [savingSettings, setSavingSettings] = useState(false);
   const [isAdminAuthenticated, setIsAdminAuthenticated] = useState(false);
   const [isCheckingAdmin, setIsCheckingAdmin] = useState(true);
-  const [adminLoginStep, setAdminLoginStep] = useState('phone');
-  const [adminPhone, setAdminPhone] = useState('');
-  const [adminOtp, setAdminOtp] = useState('');
-  const [verifiedOwner, setVerifiedOwner] = useState(null);
-  const [adminPassword, setAdminPassword] = useState('');
-  const [adminAuthError, setAdminAuthError] = useState('');
-  const [isSigningIn, setIsSigningIn] = useState(false);
 
   useEffect(() => {
     let isMounted = true;
@@ -65,86 +57,6 @@ const Admin = () => {
     ...options,
     credentials: 'same-origin',
   });
-
-  const handleSendOwnerOtp = async (e) => {
-    e.preventDefault();
-    setIsSigningIn(true);
-    setAdminAuthError('');
-
-    try {
-      const res = await fetch('/api/auth/send-otp', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ phone: adminPhone }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Could not send OTP.');
-      if (data.otp) alert(`[DEMO MODE] OTP for ${adminPhone}: ${data.otp}`);
-      setAdminLoginStep('otp');
-    } catch (error) {
-      setAdminAuthError(error.message || 'Could not send OTP.');
-    } finally {
-      setIsSigningIn(false);
-    }
-  };
-
-  const handleVerifyOwnerOtp = async (e) => {
-    e.preventDefault();
-    setIsSigningIn(true);
-    setAdminAuthError('');
-
-    try {
-      const res = await fetch('/api/auth/verify-otp', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ phone: adminPhone, otp: adminOtp }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'OTP verification failed.');
-      if (!data.isOwner) {
-        localStorage.setItem('userEmail', data.email);
-        localStorage.setItem('userName', data.name);
-        localStorage.setItem('userRole', 'customer');
-        navigate('/profile');
-        return;
-      }
-
-      setVerifiedOwner(data);
-      setAdminLoginStep('password');
-      setAdminOtp('');
-    } catch (error) {
-      setAdminAuthError(error.message || 'OTP verification failed.');
-    } finally {
-      setIsSigningIn(false);
-    }
-  };
-
-  const handleAdminLogin = async (e) => {
-    e.preventDefault();
-    setIsSigningIn(true);
-    setAdminAuthError('');
-
-    try {
-      const res = await fetch('/api/admin/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ password: adminPassword }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Could not sign in.');
-
-      localStorage.setItem('userEmail', verifiedOwner.email);
-      localStorage.setItem('userName', verifiedOwner.name);
-      localStorage.setItem('userRole', 'owner');
-      setIsAdminAuthenticated(true);
-      setAdminPassword('');
-      window.dispatchEvent(new Event('admin-auth-change'));
-    } catch (error) {
-      setAdminAuthError(error.message || 'Could not sign in.');
-    } finally {
-      setIsSigningIn(false);
-    }
-  };
 
   const handleAdminLogout = async () => {
     await fetch('/api/admin/logout', { method: 'POST' }).catch(() => {});
@@ -299,88 +211,7 @@ const Admin = () => {
   }
 
   if (!isAdminAuthenticated) {
-    const submitOwnerLogin = adminLoginStep === 'phone'
-      ? handleSendOwnerOtp
-      : adminLoginStep === 'otp'
-        ? handleVerifyOwnerOtp
-        : handleAdminLogin;
-
-    return (
-      <div className="container-custom pt-32 pb-20 max-w-lg">
-        <form onSubmit={submitOwnerLogin} className="glass-card p-8 border-emerald-500/20">
-          <h1 className="text-3xl font-bold mb-2">Sign in</h1>
-          <p className="text-sm text-emerald-100/50 mb-6">
-            {adminLoginStep === 'phone' && 'Enter your phone number to receive a verification code.'}
-            {adminLoginStep === 'otp' && `Enter the verification code sent to +91 ${adminPhone}.`}
-            {adminLoginStep === 'password' && 'Enter your password to continue.'}
-          </p>
-          {adminLoginStep === 'phone' && (
-            <>
-              <label htmlFor="admin-phone" className="block text-sm font-medium text-emerald-100/70 mb-2">Phone number</label>
-              <input
-                id="admin-phone"
-                type="tel"
-                inputMode="numeric"
-                pattern="[0-9]{10}"
-                autoComplete="tel-national"
-                required
-                value={adminPhone}
-                onChange={(e) => setAdminPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
-                className="w-full bg-dark-900 border border-emerald-500/20 rounded-lg px-4 py-3 focus:outline-none focus:border-emerald-500"
-              />
-            </>
-          )}
-          {adminLoginStep === 'otp' && (
-            <>
-              <label htmlFor="admin-otp" className="block text-sm font-medium text-emerald-100/70 mb-2">Verification code</label>
-              <input
-                id="admin-otp"
-                type="text"
-                inputMode="numeric"
-                pattern="[0-9]{6}"
-                autoComplete="one-time-code"
-                required
-                value={adminOtp}
-                onChange={(e) => setAdminOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                className="w-full bg-dark-900 border border-emerald-500/20 rounded-lg px-4 py-3 focus:outline-none focus:border-emerald-500"
-              />
-            </>
-          )}
-          {adminLoginStep === 'password' && (
-            <>
-              <label htmlFor="admin-password" className="block text-sm font-medium text-emerald-100/70 mb-2">Password</label>
-              <input
-                id="admin-password"
-                type="password"
-                autoComplete="current-password"
-                required
-                value={adminPassword}
-                onChange={(e) => setAdminPassword(e.target.value)}
-                className="w-full bg-dark-900 border border-emerald-500/20 rounded-lg px-4 py-3 focus:outline-none focus:border-emerald-500"
-              />
-            </>
-          )}
-          {adminAuthError && <p role="alert" className="mt-3 text-sm text-red-400">{adminAuthError}</p>}
-          <button type="submit" disabled={isSigningIn} className="gold-btn w-full mt-5 py-3 rounded-lg font-bold disabled:opacity-50">
-            {isSigningIn ? 'Please wait...' : adminLoginStep === 'phone' ? 'Send OTP' : adminLoginStep === 'otp' ? 'Verify OTP' : 'Sign in'}
-          </button>
-          {adminLoginStep !== 'phone' && (
-            <button
-              type="button"
-              onClick={() => {
-                setAdminLoginStep('phone');
-                setAdminOtp('');
-                setAdminPassword('');
-                setAdminAuthError('');
-              }}
-              className="w-full mt-4 text-sm text-emerald-400 hover:text-emerald-300"
-            >
-              Change phone number
-            </button>
-          )}
-        </form>
-      </div>
-    );
+    return <Navigate to="/" replace />;
   }
 
   return (
