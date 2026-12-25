@@ -5,7 +5,9 @@ import { X, Phone, ShieldCheck, Timer, RefreshCcw, ArrowRight } from 'lucide-rea
 const OTPLoginModal = ({ isOpen, onClose, onLoginSuccess }) => {
   const [phone, setPhone] = useState('');
   const [otp, setOtp] = useState('');
-  const [step, setStep] = useState('phone'); // 'phone' or 'otp'
+  const [ownerPassword, setOwnerPassword] = useState('');
+  const [verifiedOwner, setVerifiedOwner] = useState(null);
+  const [step, setStep] = useState('phone');
   const [timer, setTimer] = useState(25);
   const [canResend, setCanResend] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -17,7 +19,7 @@ const OTPLoginModal = ({ isOpen, onClose, onLoginSuccess }) => {
       interval = setInterval(() => {
         setTimer((prev) => prev - 1);
       }, 1000);
-    } else if (timer === 0) {
+    } else if (step === 'otp' && timer === 0) {
       setCanResend(true);
       clearInterval(interval);
     }
@@ -74,16 +76,49 @@ const OTPLoginModal = ({ isOpen, onClose, onLoginSuccess }) => {
       });
       const data = await res.json();
       if (res.ok) {
-        // Store user info in localStorage
-        localStorage.setItem('userEmail', data.email);
-        localStorage.setItem('userName', data.name);
-        onLoginSuccess();
-        onClose();
+        if (data.isOwner) {
+          setVerifiedOwner(data);
+          setOtp('');
+          setStep('ownerPassword');
+        } else {
+          localStorage.setItem('userEmail', data.email);
+          localStorage.setItem('userName', data.name);
+          localStorage.setItem('userRole', 'customer');
+          onLoginSuccess(data);
+          onClose();
+        }
       } else {
         setError(data.error || 'Invalid OTP');
       }
     } catch (err) {
       setError('Verification failed. Try again.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleOwnerPassword = async (e) => {
+    e.preventDefault();
+    setLoading(true);
+    setError('');
+
+    try {
+      const res = await fetch('/api/admin/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: ownerPassword }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Owner sign-in failed.');
+
+      localStorage.setItem('userEmail', verifiedOwner.email);
+      localStorage.setItem('userName', verifiedOwner.name);
+      localStorage.setItem('userRole', 'owner');
+      window.dispatchEvent(new Event('admin-auth-change'));
+      onLoginSuccess({ ...verifiedOwner, role: 'owner' });
+      onClose();
+    } catch (err) {
+      setError(err.message || 'Owner sign-in failed.');
     } finally {
       setLoading(false);
     }
@@ -129,6 +164,8 @@ const OTPLoginModal = ({ isOpen, onClose, onLoginSuccess }) => {
             <div className="w-16 h-16 bg-emerald-500/10 rounded-2xl flex items-center justify-center mx-auto mb-4 border border-emerald-500/20">
               {step === 'phone' ? (
                 <Phone className="text-emerald-500" size={28} />
+              ) : step === 'otp' ? (
+                <ShieldCheck className="text-emerald-500" size={28} />
               ) : (
                 <ShieldCheck className="text-emerald-500" size={28} />
               )}
@@ -136,18 +173,22 @@ const OTPLoginModal = ({ isOpen, onClose, onLoginSuccess }) => {
             <h2 className="text-2xl font-bold mb-2">
               {step === 'phone' ? (
                 <>Welcome <span className="gold-text">Back!</span></>
-              ) : (
+              ) : step === 'otp' ? (
                 <>Verify <span className="gold-text">Identity</span></>
+              ) : (
+                <>Owner <span className="gold-text">Password</span></>
               )}
             </h2>
             <p className="text-emerald-100/40 text-sm px-4">
-              {step === 'phone' 
-                ? "Enter your phone number to continue your organic harvest journey."
-                : `Enter the 6-digit code we sent to +91 ${phone}`}
+              {step === 'phone'
+                ? 'Enter your phone number to continue your organic harvest journey.'
+                : step === 'otp'
+                  ? `Enter the 6-digit code we sent to +91 ${phone}`
+                  : 'Verify the owner password to open the Admin dashboard.'}
             </p>
           </div>
 
-          <form onSubmit={step === 'phone' ? handleSendOTP : handleVerifyOTP} className="space-y-6">
+          <form onSubmit={step === 'phone' ? handleSendOTP : step === 'otp' ? handleVerifyOTP : handleOwnerPassword} className="space-y-6">
             <div className="relative">
               {step === 'phone' ? (
                 <div className="flex gap-2">
@@ -164,7 +205,7 @@ const OTPLoginModal = ({ isOpen, onClose, onLoginSuccess }) => {
                     />
                   </div>
                 </div>
-              ) : (
+              ) : step === 'otp' ? (
                 <input
                   required
                   type="text"
@@ -173,6 +214,16 @@ const OTPLoginModal = ({ isOpen, onClose, onLoginSuccess }) => {
                   value={otp}
                   onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0,6))}
                   className="w-full bg-dark-800/50 border border-emerald-500/20 rounded-xl px-4 py-4 text-center text-2xl font-black text-white placeholder:text-emerald-100/20 focus:outline-none focus:border-emerald-500/50 transition-all tracking-[0.5em]"
+                />
+              ) : (
+                <input
+                  required
+                  type="password"
+                  autoComplete="current-password"
+                  placeholder="Owner password"
+                  value={ownerPassword}
+                  onChange={(e) => setOwnerPassword(e.target.value)}
+                  className="w-full bg-dark-800/50 border border-emerald-500/20 rounded-xl px-4 py-4 text-center font-bold text-white placeholder:text-emerald-100/20 focus:outline-none focus:border-emerald-500/50 transition-all"
                 />
               )}
             </div>
@@ -197,7 +248,7 @@ const OTPLoginModal = ({ isOpen, onClose, onLoginSuccess }) => {
                 <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
               ) : (
                 <>
-                  <span>{step === 'phone' ? 'Get OTP' : 'Verify & Continue'}</span>
+                  <span>{step === 'phone' ? 'Get OTP' : step === 'otp' ? 'Verify & Continue' : 'Sign in to Admin'}</span>
                   <ArrowRight size={18} />
                 </>
               )}
@@ -224,11 +275,13 @@ const OTPLoginModal = ({ isOpen, onClose, onLoginSuccess }) => {
             )}
           </form>
 
-          {step === 'otp' && (
+          {step !== 'phone' && (
             <button
               onClick={() => {
                 setStep('phone');
                 setOtp('');
+                setOwnerPassword('');
+                setVerifiedOwner(null);
                 setError('');
               }}
               className="mt-6 text-emerald-500 text-xs font-bold w-full text-center hover:underline"

@@ -5,7 +5,7 @@ This app is configured to demonstrate an end-to-end storefront locally. Demo pay
 ## Run locally
 
 1. Start MongoDB locally, using the URI in `server/.env` (by default `mongodb://localhost:27017/organic-mart`).
-2. Set `ADMIN_PASSWORD` in `server/.env` to a long, unique owner password. Set `ADMIN_SESSION_SECRET` to a random secret (for example, generate one with `openssl rand -hex 32`). Keep both values out of GitHub.
+2. Set `OWNER_PHONE`, `ADMIN_PASSWORD`, and `ADMIN_SESSION_SECRET` in `server/.env`. The owner must verify `OWNER_PHONE` by OTP and enter the password before Admin access is granted. Keep these settings out of GitHub.
 3. From the project directory, run `npm start`.
 4. Open `http://localhost:3001`.
 
@@ -19,7 +19,7 @@ If the database has no catalog products, `cd server && npm run seed` loads the s
 2. Sign in with a phone number. In local demo mode the one-time code is shown in a demo alert; enter it before it expires.
 3. Enter delivery details and choose **Online payment (demo)**. The payment dialog clearly states no money is charged. Choose a successful result to place a paid demo order, or a failed result to exercise payment failure handling. Cash on delivery remains available too.
 4. Use the order confirmation link to open tracking. The tracking page refreshes the order status automatically.
-5. Open `/admin`, sign in with the owner password, switch to the orders view, and advance the demo order through Processing, Shipped, and Delivered. Only an authenticated owner sees the Admin navigation link or can call administrative APIs.
+5. Open `/admin`, verify the registered owner phone by OTP, then enter the owner password. Switch to the orders view and advance the demo order through Processing, Shipped, and Delivered. Other verified phone numbers are stored as customers and cannot access Admin.
 6. Open the floating **Product Assistant** and ask about a specific catalog item, for example “What are the benefits and price of chia seeds?” Show the product card, open its product page, or add it directly to the cart. Ask “What is the price?” to demonstrate that it asks which product instead of guessing.
 
 The API recalculates item prices and shipping from the database. Demo orders are stored with a `Demo` payment method, so they remain distinguishable from COD and real Razorpay orders.

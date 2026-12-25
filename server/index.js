@@ -43,10 +43,12 @@ app.use(express.json());
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 
 const ADMIN_SESSION_COOKIE = 'organic_mart_admin';
+const OWNER_OTP_COOKIE = 'organic_mart_owner_otp';
 const ADMIN_SESSION_TTL_MS = 8 * 60 * 60 * 1000;
+const OWNER_OTP_TTL_MS = 5 * 60 * 1000;
 
-const createAdminSession = () => {
-  const payload = Buffer.from(JSON.stringify({ expiresAt: Date.now() + ADMIN_SESSION_TTL_MS })).toString('base64url');
+const createSignedToken = (purpose, ttlMs) => {
+  const payload = Buffer.from(JSON.stringify({ purpose, expiresAt: Date.now() + ttlMs })).toString('base64url');
   const signature = crypto
     .createHmac('sha256', process.env.ADMIN_SESSION_SECRET)
     .update(payload)
@@ -54,7 +56,7 @@ const createAdminSession = () => {
   return `${payload}.${signature}`;
 };
 
-const isValidAdminSession = (token) => {
+const isValidSignedToken = (token, purpose) => {
   const [payload, signature, extra] = String(token || '').split('.');
   if (!payload || !signature || extra !== undefined) return false;
 
@@ -67,21 +69,22 @@ const isValidAdminSession = (token) => {
 
   try {
     const session = JSON.parse(Buffer.from(payload, 'base64url').toString());
-    return Number.isFinite(session.expiresAt) && session.expiresAt > Date.now();
+    return session.purpose === purpose && Number.isFinite(session.expiresAt) && session.expiresAt > Date.now();
   } catch {
     return false;
   }
 };
 
+const getCookie = (req, name) => (req.headers.cookie || '').split(';').map((part) => part.trim())
+  .find((part) => part.startsWith(`${name}=`))
+  ?.slice(name.length + 1);
+
 const requireAdmin = (req, res, next) => {
-  if (!process.env.ADMIN_PASSWORD || !process.env.ADMIN_SESSION_SECRET) {
+  if (!process.env.ADMIN_PASSWORD || !process.env.ADMIN_SESSION_SECRET || !process.env.OWNER_PHONE) {
     return res.status(503).json({ error: 'Owner access is not configured.' });
   }
 
-  const cookie = (req.headers.cookie || '').split(';').map((part) => part.trim())
-    .find((part) => part.startsWith(`${ADMIN_SESSION_COOKIE}=`));
-  const token = cookie?.slice(ADMIN_SESSION_COOKIE.length + 1);
-  if (!isValidAdminSession(token)) {
+  if (!isValidSignedToken(getCookie(req, ADMIN_SESSION_COOKIE), 'admin')) {
     return res.status(401).json({ error: 'Owner sign-in required.' });
   }
 
@@ -95,9 +98,18 @@ const adminCookieOptions = () => ({
   path: '/api',
 });
 
+const ownerOtpCookieOptions = () => ({
+  ...adminCookieOptions(),
+  path: '/api/admin',
+});
+
 app.post('/api/admin/login', (req, res) => {
-  if (!process.env.ADMIN_PASSWORD || !process.env.ADMIN_SESSION_SECRET) {
+  if (!process.env.ADMIN_PASSWORD || !process.env.ADMIN_SESSION_SECRET || !process.env.OWNER_PHONE) {
     return res.status(503).json({ error: 'Owner access is not configured.' });
+  }
+
+  if (!isValidSignedToken(getCookie(req, OWNER_OTP_COOKIE), 'owner-otp')) {
+    return res.status(401).json({ error: 'Verify the owner phone by OTP first.' });
   }
 
   const submittedPassword = typeof req.body.password === 'string' ? req.body.password : '';
@@ -107,10 +119,11 @@ app.post('/api/admin/login', (req, res) => {
     return res.status(401).json({ error: 'Incorrect owner password.' });
   }
 
-  res.cookie(ADMIN_SESSION_COOKIE, createAdminSession(), {
+  res.cookie(ADMIN_SESSION_COOKIE, createSignedToken('admin', ADMIN_SESSION_TTL_MS), {
     ...adminCookieOptions(),
     maxAge: ADMIN_SESSION_TTL_MS,
   });
+  res.clearCookie(OWNER_OTP_COOKIE, ownerOtpCookieOptions());
   res.json({ authenticated: true });
 });
 
@@ -120,6 +133,7 @@ app.get('/api/admin/session', requireAdmin, (req, res) => {
 
 app.post('/api/admin/logout', (req, res) => {
   res.clearCookie(ADMIN_SESSION_COOKIE, adminCookieOptions());
+  res.clearCookie(OWNER_OTP_COOKIE, ownerOtpCookieOptions());
   res.json({ authenticated: false });
 });
 
@@ -170,6 +184,9 @@ app.post('/api/auth/verify-otp', async (req, res) => {
   const { phone, otp } = req.body;
   if (!phone || !otp) return res.status(400).json({ error: 'Phone and OTP are required' });
 
+  const normalizedPhone = String(phone).replace(/\D/g, '');
+  const ownerPhone = String(process.env.OWNER_PHONE || '').replace(/\D/g, '');
+
   const record = otps[phone];
   if (!record) return res.status(400).json({ error: 'Invalid or expired OTP' });
   if (record.code !== otp) return res.status(400).json({ error: 'Incorrect OTP' });
@@ -183,24 +200,40 @@ app.post('/api/auth/verify-otp', async (req, res) => {
 
   try {
     // Find or create user
-    const email = `${phone}@organic.mart`;
-    let user = await User.findOne({ $or: [{ phone }, { email }] });
+    const email = `${normalizedPhone}@organic.mart`;
+    let user = await User.findOne({ $or: [{ phone: normalizedPhone }, { email }] });
     
     if (!user) {
       user = new User({
-        name: `User ${phone.slice(-4)}`,
+        name: `User ${normalizedPhone.slice(-4)}`,
         email: email,
-        phone: phone,
+        phone: normalizedPhone,
+        role: normalizedPhone === ownerPhone && ownerPhone ? 'owner' : 'customer',
         addresses: []
       });
-      await user.save();
+    }
+
+    user.phone = normalizedPhone;
+    user.role = normalizedPhone === ownerPhone && ownerPhone ? 'owner' : 'customer';
+    await user.save();
+
+    const isOwner = user.role === 'owner';
+    if (isOwner && process.env.ADMIN_SESSION_SECRET) {
+      res.cookie(OWNER_OTP_COOKIE, createSignedToken('owner-otp', OWNER_OTP_TTL_MS), {
+        ...ownerOtpCookieOptions(),
+        maxAge: OWNER_OTP_TTL_MS,
+      });
+    } else {
+      res.clearCookie(OWNER_OTP_COOKIE, ownerOtpCookieOptions());
     }
 
     res.json({ 
       message: 'Verified successfully',
       email: user.email,
       name: user.name,
-      phone: user.phone
+      phone: user.phone,
+      role: user.role,
+      isOwner,
     });
   } catch (error) {
     console.error('Verify error:', error);
