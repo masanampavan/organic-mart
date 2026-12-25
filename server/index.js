@@ -42,8 +42,89 @@ app.use(express.json());
 // Serve static files from uploads folder
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 
+const ADMIN_SESSION_COOKIE = 'organic_mart_admin';
+const ADMIN_SESSION_TTL_MS = 8 * 60 * 60 * 1000;
+
+const createAdminSession = () => {
+  const payload = Buffer.from(JSON.stringify({ expiresAt: Date.now() + ADMIN_SESSION_TTL_MS })).toString('base64url');
+  const signature = crypto
+    .createHmac('sha256', process.env.ADMIN_SESSION_SECRET)
+    .update(payload)
+    .digest('base64url');
+  return `${payload}.${signature}`;
+};
+
+const isValidAdminSession = (token) => {
+  const [payload, signature, extra] = String(token || '').split('.');
+  if (!payload || !signature || extra !== undefined) return false;
+
+  const expectedSignature = crypto
+    .createHmac('sha256', process.env.ADMIN_SESSION_SECRET)
+    .update(payload)
+    .digest('base64url');
+  if (signature.length !== expectedSignature.length) return false;
+  if (!crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(expectedSignature))) return false;
+
+  try {
+    const session = JSON.parse(Buffer.from(payload, 'base64url').toString());
+    return Number.isFinite(session.expiresAt) && session.expiresAt > Date.now();
+  } catch {
+    return false;
+  }
+};
+
+const requireAdmin = (req, res, next) => {
+  if (!process.env.ADMIN_PASSWORD || !process.env.ADMIN_SESSION_SECRET) {
+    return res.status(503).json({ error: 'Owner access is not configured.' });
+  }
+
+  const cookie = (req.headers.cookie || '').split(';').map((part) => part.trim())
+    .find((part) => part.startsWith(`${ADMIN_SESSION_COOKIE}=`));
+  const token = cookie?.slice(ADMIN_SESSION_COOKIE.length + 1);
+  if (!isValidAdminSession(token)) {
+    return res.status(401).json({ error: 'Owner sign-in required.' });
+  }
+
+  next();
+};
+
+const adminCookieOptions = () => ({
+  httpOnly: true,
+  secure: process.env.NODE_ENV === 'production',
+  sameSite: 'strict',
+  path: '/api',
+});
+
+app.post('/api/admin/login', (req, res) => {
+  if (!process.env.ADMIN_PASSWORD || !process.env.ADMIN_SESSION_SECRET) {
+    return res.status(503).json({ error: 'Owner access is not configured.' });
+  }
+
+  const submittedPassword = typeof req.body.password === 'string' ? req.body.password : '';
+  const submittedHash = crypto.createHash('sha256').update(submittedPassword).digest();
+  const configuredHash = crypto.createHash('sha256').update(process.env.ADMIN_PASSWORD).digest();
+  if (!crypto.timingSafeEqual(submittedHash, configuredHash)) {
+    return res.status(401).json({ error: 'Incorrect owner password.' });
+  }
+
+  res.cookie(ADMIN_SESSION_COOKIE, createAdminSession(), {
+    ...adminCookieOptions(),
+    maxAge: ADMIN_SESSION_TTL_MS,
+  });
+  res.json({ authenticated: true });
+});
+
+app.get('/api/admin/session', requireAdmin, (req, res) => {
+  res.json({ authenticated: true });
+});
+
+app.post('/api/admin/logout', (req, res) => {
+  res.clearCookie(ADMIN_SESSION_COOKIE, adminCookieOptions());
+  res.json({ authenticated: false });
+});
+
 // File Upload Endpoint
-app.post('/api/upload', upload.single('image'), (req, res) => {
+app.post('/api/upload', requireAdmin, upload.single('image'), (req, res) => {
   if (!req.file) {
     return res.status(400).json({ error: 'No file uploaded' });
   }
@@ -248,7 +329,7 @@ app.get('/api/orders/:id', async (req, res) => {
 });
 
 // Admin: Get all orders
-app.get('/api/admin/orders', async (req, res) => {
+app.get('/api/admin/orders', requireAdmin, async (req, res) => {
   try {
     const orders = await Order.find().sort({ createdAt: -1 });
     res.json(orders);
@@ -258,7 +339,7 @@ app.get('/api/admin/orders', async (req, res) => {
 });
 
 // Admin: Update order status
-app.patch('/api/admin/orders/:id', async (req, res) => {
+app.patch('/api/admin/orders/:id', requireAdmin, async (req, res) => {
   try {
     const allowedStatuses = ['Pending', 'Processing', 'Shipped', 'Delivered'];
     if (!allowedStatuses.includes(req.body.status)) {
@@ -282,7 +363,7 @@ app.patch('/api/admin/orders/:id', async (req, res) => {
 });
 
 // Admin: Delete order
-app.delete('/api/admin/orders/:id', async (req, res) => {
+app.delete('/api/admin/orders/:id', requireAdmin, async (req, res) => {
   try {
     await Order.findByIdAndDelete(req.params.id);
     res.json({ message: 'Order deleted' });
@@ -539,7 +620,7 @@ app.get('/api/products/:id', async (req, res) => {
 });
 
 // Create a product
-app.post('/api/products', async (req, res) => {
+app.post('/api/products', requireAdmin, async (req, res) => {
   try {
     const product = new Product(req.body);
     await product.save();
@@ -551,7 +632,7 @@ app.post('/api/products', async (req, res) => {
 });
 
 // Update a product
-app.put('/api/products/:id', async (req, res) => {
+app.put('/api/products/:id', requireAdmin, async (req, res) => {
   try {
     const product = await Product.findByIdAndUpdate(req.params.id, req.body, { new: true });
     res.json(product);
@@ -561,7 +642,7 @@ app.put('/api/products/:id', async (req, res) => {
 });
 
 // Delete a product
-app.delete('/api/products/:id', async (req, res) => {
+app.delete('/api/products/:id', requireAdmin, async (req, res) => {
   try {
     await Product.findByIdAndDelete(req.params.id);
     res.json({ message: 'Product deleted' });
@@ -964,7 +1045,7 @@ app.get('/api/settings', async (req, res) => {
   }
 });
 
-app.post('/api/settings', async (req, res) => {
+app.post('/api/settings', requireAdmin, async (req, res) => {
   try {
     const { key, value } = req.body;
     await Settings.findOneAndUpdate(

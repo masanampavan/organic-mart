@@ -7,6 +7,7 @@ import { ShoppingCart, User, Menu, X, Leaf } from 'lucide-react';
 const Navbar = () => {
   const [isScrolled, setIsScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [isAdminAuthenticated, setIsAdminAuthenticated] = useState(false);
   const { cartCount, setIsCartOpen } = useCart();
 
   useEffect(() => {
@@ -15,6 +16,25 @@ const Navbar = () => {
     };
     window.addEventListener('scroll', handleScroll);
     return () => window.removeEventListener('scroll', handleScroll);
+  }, []);
+
+  useEffect(() => {
+    let isMounted = true;
+    const checkAdminSession = async () => {
+      try {
+        const response = await fetch('/api/admin/session');
+        if (isMounted) setIsAdminAuthenticated(response.ok);
+      } catch {
+        if (isMounted) setIsAdminAuthenticated(false);
+      }
+    };
+
+    checkAdminSession();
+    window.addEventListener('admin-auth-change', checkAdminSession);
+    return () => {
+      isMounted = false;
+      window.removeEventListener('admin-auth-change', checkAdminSession);
+    };
   }, []);
 
   return (
@@ -72,9 +92,11 @@ const Navbar = () => {
             </motion.button>
           </Link>
 
-          <Link to="/admin" className="p-2 text-emerald-100/30 hover:text-emerald-400 transition-colors">
-            <span className="text-[10px] font-bold uppercase tracking-widest">Admin</span>
-          </Link>
+          {isAdminAuthenticated && (
+            <Link to="/admin" className="p-2 text-emerald-100/30 hover:text-emerald-400 transition-colors">
+              <span className="text-[10px] font-bold uppercase tracking-widest">Admin</span>
+            </Link>
+          )}
           
           <Link to="/products">
             <motion.button className="glow-btn px-6 py-2 rounded-full font-semibold text-sm">

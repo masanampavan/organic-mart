@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Edit2, Save, X, Trash2, Package, List, CheckCircle, Clock, Truck, Settings as SettingsIcon } from 'lucide-react';
+import { Edit2, Save, X, Trash2, Package, List, CheckCircle, Clock, Truck, LogOut, Settings as SettingsIcon } from 'lucide-react';
 
 const Admin = () => {
   const [products, setProducts] = useState([]);
@@ -23,12 +23,72 @@ const Admin = () => {
   const [uploading, setUploading] = useState(false);
   const [settings, setSettings] = useState({ shippingFee: '40' });
   const [savingSettings, setSavingSettings] = useState(false);
+  const [isAdminAuthenticated, setIsAdminAuthenticated] = useState(false);
+  const [isCheckingAdmin, setIsCheckingAdmin] = useState(true);
+  const [adminPassword, setAdminPassword] = useState('');
+  const [adminAuthError, setAdminAuthError] = useState('');
+  const [isSigningIn, setIsSigningIn] = useState(false);
 
   useEffect(() => {
+    let isMounted = true;
+    fetch('/api/admin/session')
+      .then((res) => {
+        if (!res.ok) throw new Error('Owner sign-in required.');
+        if (isMounted) setIsAdminAuthenticated(true);
+      })
+      .catch(() => {
+        if (isMounted) setIsAdminAuthenticated(false);
+      })
+      .finally(() => {
+        if (isMounted) setIsCheckingAdmin(false);
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!isAdminAuthenticated) return;
     fetchProducts();
     fetchOrders();
     fetchSettings();
-  }, []);
+  }, [isAdminAuthenticated]);
+
+  const adminFetch = (url, options = {}) => fetch(url, {
+    ...options,
+    credentials: 'same-origin',
+  });
+
+  const handleAdminLogin = async (e) => {
+    e.preventDefault();
+    setIsSigningIn(true);
+    setAdminAuthError('');
+
+    try {
+      const res = await fetch('/api/admin/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: adminPassword }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Could not sign in.');
+
+      setIsAdminAuthenticated(true);
+      setAdminPassword('');
+      window.dispatchEvent(new Event('admin-auth-change'));
+    } catch (error) {
+      setAdminAuthError(error.message || 'Could not sign in.');
+    } finally {
+      setIsSigningIn(false);
+    }
+  };
+
+  const handleAdminLogout = async () => {
+    await fetch('/api/admin/logout', { method: 'POST' }).catch(() => {});
+    setIsAdminAuthenticated(false);
+    window.dispatchEvent(new Event('admin-auth-change'));
+  };
 
   const fetchSettings = () => {
     fetch('/api/settings')
@@ -39,7 +99,7 @@ const Admin = () => {
 
   const handleSaveSettings = (key, value) => {
     setSavingSettings(true);
-    fetch('/api/settings', {
+    adminFetch('/api/settings', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ key, value })
@@ -54,14 +114,14 @@ const Admin = () => {
   };
 
   const fetchProducts = () => {
-    fetch('/api/products')
+    adminFetch('/api/products')
       .then(res => res.json())
       .then(data => setProducts(data))
       .catch(err => console.error(err));
   };
 
   const fetchOrders = () => {
-    fetch('/api/admin/orders')
+    adminFetch('/api/admin/orders')
       .then(res => res.json())
       .then(data => setOrders(data))
       .catch(err => console.error(err));
@@ -76,7 +136,7 @@ const Admin = () => {
     formData.append('image', file);
 
     try {
-      const res = await fetch('/api/upload', {
+      const res = await adminFetch('/api/upload', {
         method: 'POST',
         body: formData
       });
@@ -107,7 +167,7 @@ const Admin = () => {
   };
 
   const handleSave = (id) => {
-    fetch(`/api/products/${id}`, {
+    adminFetch(`/api/products/${id}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(editForm),
@@ -121,7 +181,7 @@ const Admin = () => {
   };
 
   const updateOrderStatus = (id, status) => {
-    fetch(`/api/admin/orders/${id}`, {
+    adminFetch(`/api/admin/orders/${id}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ status }),
@@ -139,7 +199,7 @@ const Admin = () => {
 
   const deleteOrder = (id) => {
     if (window.confirm('Are you sure you want to delete this order?')) {
-      fetch(`/api/admin/orders/${id}`, { method: 'DELETE' })
+      adminFetch(`/api/admin/orders/${id}`, { method: 'DELETE' })
         .then(() => fetchOrders())
         .catch(err => console.error(err));
     }
@@ -147,7 +207,7 @@ const Admin = () => {
 
   const handleAddProduct = (e) => {
     e.preventDefault();
-    fetch('/api/products', {
+    adminFetch('/api/products', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(newProduct),
@@ -166,16 +226,49 @@ const Admin = () => {
 
   const deleteProduct = (id) => {
     if (window.confirm('Are you sure you want to delete this product?')) {
-      fetch(`/api/products/${id}`, { method: 'DELETE' })
+      adminFetch(`/api/products/${id}`, { method: 'DELETE' })
         .then(() => fetchProducts())
         .catch(err => console.error(err));
     }
   };
 
+  if (isCheckingAdmin) {
+    return <div className="container-custom pt-32 pb-20 text-center text-emerald-100/60" role="status">Checking owner access...</div>;
+  }
+
+  if (!isAdminAuthenticated) {
+    return (
+      <div className="container-custom pt-32 pb-20 max-w-lg">
+        <form onSubmit={handleAdminLogin} className="glass-card p-8 border-emerald-500/20">
+          <h1 className="text-3xl font-bold mb-2">Owner sign in</h1>
+          <p className="text-sm text-emerald-100/50 mb-6">Enter the owner password to open the store dashboard.</p>
+          <label htmlFor="admin-password" className="block text-sm font-medium text-emerald-100/70 mb-2">Owner password</label>
+          <input
+            id="admin-password"
+            type="password"
+            autoComplete="current-password"
+            required
+            value={adminPassword}
+            onChange={(e) => setAdminPassword(e.target.value)}
+            className="w-full bg-dark-900 border border-emerald-500/20 rounded-lg px-4 py-3 focus:outline-none focus:border-emerald-500"
+          />
+          {adminAuthError && <p role="alert" className="mt-3 text-sm text-red-400">{adminAuthError}</p>}
+          <button type="submit" disabled={isSigningIn} className="gold-btn w-full mt-5 py-3 rounded-lg font-bold disabled:opacity-50">
+            {isSigningIn ? 'Signing in...' : 'Sign in'}
+          </button>
+        </form>
+      </div>
+    );
+  }
+
   return (
     <div className="container-custom pt-32 pb-20">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-12">
         <h1 className="text-4xl font-bold">Admin <span className="gold-text">Dashboard</span></h1>
+
+        <button onClick={handleAdminLogout} className="flex items-center gap-2 px-4 py-2 text-sm text-emerald-100/70 hover:text-white">
+          <LogOut size={16} /> Sign out
+        </button>
         
         <div className="flex bg-dark-800 p-1 rounded-xl border border-emerald-500/20">
           <button 

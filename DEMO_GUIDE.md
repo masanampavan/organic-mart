@@ -5,8 +5,9 @@ This app is configured to demonstrate an end-to-end storefront locally. Demo pay
 ## Run locally
 
 1. Start MongoDB locally, using the URI in `server/.env` (by default `mongodb://localhost:27017/organic-mart`).
-2. From the project directory, run `npm start`.
-3. Open `http://localhost:3001`.
+2. Set `ADMIN_PASSWORD` in `server/.env` to a long, unique owner password. Set `ADMIN_SESSION_SECRET` to a random secret (for example, generate one with `openssl rand -hex 32`). Keep both values out of GitHub.
+3. From the project directory, run `npm start`.
+4. Open `http://localhost:3001`.
 
 The root `start` script runs the Vite frontend and Express API together. The backend API is at `http://localhost:5001`.
 
@@ -18,7 +19,7 @@ If the database has no catalog products, `cd server && npm run seed` loads the s
 2. Sign in with a phone number. In local demo mode the one-time code is shown in a demo alert; enter it before it expires.
 3. Enter delivery details and choose **Online payment (demo)**. The payment dialog clearly states no money is charged. Choose a successful result to place a paid demo order, or a failed result to exercise payment failure handling. Cash on delivery remains available too.
 4. Use the order confirmation link to open tracking. The tracking page refreshes the order status automatically.
-5. Open **Admin** in the navigation, switch to the orders view, and advance the demo order through Processing, Shipped, and Delivered. Return to tracking or the customer profile to show the updated delivery timeline and order history.
+5. Open `/admin`, sign in with the owner password, switch to the orders view, and advance the demo order through Processing, Shipped, and Delivered. Only an authenticated owner sees the Admin navigation link or can call administrative APIs.
 6. Open the floating **Product Assistant** and ask about a specific catalog item, for example “What are the benefits and price of chia seeds?” Show the product card, open its product page, or add it directly to the cart. Ask “What is the price?” to demonstrate that it asks which product instead of guessing.
 
 The API recalculates item prices and shipping from the database. Demo orders are stored with a `Demo` payment method, so they remain distinguishable from COD and real Razorpay orders.
@@ -33,4 +34,4 @@ Local development enables simulated checkout automatically. `DEMO_MODE=true` can
 
 To exercise Razorpay's own test checkout instead, configure `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` in `server/.env` with Razorpay test-mode keys, then restart the backend. Keep the secret server-side. Live payments require live keys and a production-ready deployment, webhook handling, and operational/security work; this demo does not represent a live store.
 
-OTP delivery, customer authentication, and admin authorization are also demo-level implementations and must be replaced before public production use.
+OTP delivery and customer authentication remain demo-level implementations and must be replaced before public production use. Configure the owner password and session secret as deployment environment variables; never enable demo payments in production.
