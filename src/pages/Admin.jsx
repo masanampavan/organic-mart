@@ -1,8 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { useNavigate } from 'react-router-dom';
 import { Edit2, Save, X, Trash2, Package, List, CheckCircle, Clock, Truck, LogOut, Settings as SettingsIcon } from 'lucide-react';
 
 const Admin = () => {
+  const navigate = useNavigate();
   const [products, setProducts] = useState([]);
   const [orders, setOrders] = useState([]);
   const [activeTab, setActiveTab] = useState('products');
@@ -100,9 +102,11 @@ const Admin = () => {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'OTP verification failed.');
       if (!data.isOwner) {
-        setAdminLoginStep('phone');
-        setAdminOtp('');
-        throw new Error('This phone number is not registered as the store owner.');
+        localStorage.setItem('userEmail', data.email);
+        localStorage.setItem('userName', data.name);
+        localStorage.setItem('userRole', 'customer');
+        navigate('/profile');
+        return;
       }
 
       setVerifiedOwner(data);
@@ -304,15 +308,15 @@ const Admin = () => {
     return (
       <div className="container-custom pt-32 pb-20 max-w-lg">
         <form onSubmit={submitOwnerLogin} className="glass-card p-8 border-emerald-500/20">
-          <h1 className="text-3xl font-bold mb-2">Owner sign in</h1>
+          <h1 className="text-3xl font-bold mb-2">Sign in</h1>
           <p className="text-sm text-emerald-100/50 mb-6">
-            {adminLoginStep === 'phone' && 'Enter the registered owner phone number to receive a verification code.'}
+            {adminLoginStep === 'phone' && 'Enter your phone number to receive a verification code.'}
             {adminLoginStep === 'otp' && `Enter the verification code sent to +91 ${adminPhone}.`}
-            {adminLoginStep === 'password' && 'Enter the owner password to open the store dashboard.'}
+            {adminLoginStep === 'password' && 'Enter your password to continue.'}
           </p>
           {adminLoginStep === 'phone' && (
             <>
-              <label htmlFor="admin-phone" className="block text-sm font-medium text-emerald-100/70 mb-2">Owner phone number</label>
+              <label htmlFor="admin-phone" className="block text-sm font-medium text-emerald-100/70 mb-2">Phone number</label>
               <input
                 id="admin-phone"
                 type="tel"
@@ -344,7 +348,7 @@ const Admin = () => {
           )}
           {adminLoginStep === 'password' && (
             <>
-              <label htmlFor="admin-password" className="block text-sm font-medium text-emerald-100/70 mb-2">Owner password</label>
+              <label htmlFor="admin-password" className="block text-sm font-medium text-emerald-100/70 mb-2">Password</label>
               <input
                 id="admin-password"
                 type="password"

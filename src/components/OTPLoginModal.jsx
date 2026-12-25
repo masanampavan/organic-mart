@@ -176,7 +176,7 @@ const OTPLoginModal = ({ isOpen, onClose, onLoginSuccess }) => {
               ) : step === 'otp' ? (
                 <>Verify <span className="gold-text">Identity</span></>
               ) : (
-                <>Owner <span className="gold-text">Password</span></>
+                <>Verify <span className="gold-text">Password</span></>
               )}
             </h2>
             <p className="text-emerald-100/40 text-sm px-4">
@@ -184,7 +184,7 @@ const OTPLoginModal = ({ isOpen, onClose, onLoginSuccess }) => {
                 ? 'Enter your phone number to continue your organic harvest journey.'
                 : step === 'otp'
                   ? `Enter the 6-digit code we sent to +91 ${phone}`
-                  : 'Verify the owner password to open the Admin dashboard.'}
+                  : 'Enter your password to continue.'}
             </p>
           </div>
 
@@ -220,7 +220,7 @@ const OTPLoginModal = ({ isOpen, onClose, onLoginSuccess }) => {
                   required
                   type="password"
                   autoComplete="current-password"
-                  placeholder="Owner password"
+                  placeholder="Password"
                   value={ownerPassword}
                   onChange={(e) => setOwnerPassword(e.target.value)}
                   className="w-full bg-dark-800/50 border border-emerald-500/20 rounded-xl px-4 py-4 text-center font-bold text-white placeholder:text-emerald-100/20 focus:outline-none focus:border-emerald-500/50 transition-all"
@@ -248,7 +248,7 @@ const OTPLoginModal = ({ isOpen, onClose, onLoginSuccess }) => {
                 <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
               ) : (
                 <>
-                  <span>{step === 'phone' ? 'Get OTP' : step === 'otp' ? 'Verify & Continue' : 'Sign in to Admin'}</span>
+                  <span>{step === 'phone' ? 'Get OTP' : step === 'otp' ? 'Verify & Continue' : 'Continue'}</span>
                   <ArrowRight size={18} />
                 </>
               )}
