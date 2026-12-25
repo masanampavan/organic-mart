@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useCart } from '../context/CartContext';
-import { useNavigate } from 'react-router-dom';
+import { Navigate, useNavigate } from 'react-router-dom';
 import { CheckCircle, ArrowRight, Package, MapPin, Edit3, ChevronDown, ChevronUp } from 'lucide-react';
 import Background3D from '../components/Background3D';
 
@@ -88,6 +88,11 @@ const Checkout = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (!localStorage.getItem('userEmail')) {
+      navigate('/', { replace: true });
+      return;
+    }
+
     setLoading(true);
     setCheckoutError('');
     const orderDetails = {
@@ -229,6 +234,8 @@ const Checkout = () => {
       setLoading(false);
     }
   };
+
+  if (!userEmail) return <Navigate to="/" replace />;
 
   if (isOrdered) {
     return (

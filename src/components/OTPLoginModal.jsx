@@ -84,6 +84,7 @@ const OTPLoginModal = ({ isOpen, onClose, onLoginSuccess, standalone = false }) 
           localStorage.setItem('userEmail', data.email);
           localStorage.setItem('userName', data.name);
           localStorage.setItem('userRole', 'customer');
+          window.dispatchEvent(new Event('user-auth-change'));
           onLoginSuccess(data);
           onClose();
         }
@@ -114,6 +115,7 @@ const OTPLoginModal = ({ isOpen, onClose, onLoginSuccess, standalone = false }) 
       localStorage.setItem('userEmail', verifiedOwner.email);
       localStorage.setItem('userName', verifiedOwner.name);
       localStorage.setItem('userRole', 'owner');
+      window.dispatchEvent(new Event('user-auth-change'));
       window.dispatchEvent(new Event('admin-auth-change'));
       onLoginSuccess({ ...verifiedOwner, role: 'owner' });
       onClose();

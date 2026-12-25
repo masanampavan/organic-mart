@@ -69,7 +69,10 @@ const Profile = () => {
 
   const handleLogout = () => {
     localStorage.removeItem('userEmail');
-    navigate(-1);
+    localStorage.removeItem('userName');
+    localStorage.removeItem('userRole');
+    window.dispatchEvent(new Event('user-auth-change'));
+    navigate('/', { replace: true });
   };
 
   const submitReview = async (e) => {

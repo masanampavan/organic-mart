@@ -135,9 +135,9 @@ const Cart = () => {
       <OTPLoginModal 
         isOpen={isLoginModalOpen} 
         onClose={() => setIsLoginModalOpen(false)} 
-        onLoginSuccess={() => {
+        onLoginSuccess={(user) => {
           setIsCartOpen(false);
-          navigate('/checkout');
+          navigate(user?.role === 'owner' ? '/admin' : '/checkout');
         }}
       />
     </AnimatePresence>

@@ -60,7 +60,11 @@ const Admin = () => {
 
   const handleAdminLogout = async () => {
     await fetch('/api/admin/logout', { method: 'POST' }).catch(() => {});
+    localStorage.removeItem('userEmail');
+    localStorage.removeItem('userName');
+    localStorage.removeItem('userRole');
     setIsAdminAuthenticated(false);
+    window.dispatchEvent(new Event('user-auth-change'));
     window.dispatchEvent(new Event('admin-auth-change'));
   };
 

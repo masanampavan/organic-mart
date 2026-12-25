@@ -19,6 +19,17 @@ function AppContent() {
   const [hasSignedIn, setHasSignedIn] = useState(false);
   const navigate = useNavigate();
 
+  React.useEffect(() => {
+    const syncUserSession = () => {
+      const isSignedIn = Boolean(localStorage.getItem('userEmail'));
+      setHasSignedIn(isSignedIn);
+      if (!isSignedIn) navigate('/', { replace: true });
+    };
+
+    window.addEventListener('user-auth-change', syncUserSession);
+    return () => window.removeEventListener('user-auth-change', syncUserSession);
+  }, [navigate]);
+
   const handleLoginSuccess = (user) => {
     setHasSignedIn(true);
     navigate(user.role === 'owner' ? '/admin' : '/');
