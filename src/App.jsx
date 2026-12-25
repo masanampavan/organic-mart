@@ -16,7 +16,7 @@ const ProductDetail = lazy(() => import('./pages/ProductDetail'));
 const Profile = lazy(() => import('./pages/Profile'));
 
 function AppContent() {
-  const [hasSignedIn, setHasSignedIn] = useState(false);
+  const [hasSignedIn, setHasSignedIn] = useState(() => Boolean(localStorage.getItem('userEmail')));
   const navigate = useNavigate();
 
   React.useEffect(() => {

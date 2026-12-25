@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Package, MapPin, Star, Edit3, Plus, Trash2, CheckCircle, ChevronRight, MessageSquare, History, Truck } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import Background3D from '../components/Background3D';
 
 const Profile = () => {
@@ -210,7 +210,7 @@ const Profile = () => {
               {orders.length === 0 ? (
                 <div className="text-center py-20 glass-card">
                   <Package size={48} className="mx-auto text-emerald-100/10 mb-4" />
-                  <p className="text-emerald-100/40">No orders found yet. <a href="/products" className="text-emerald-500 font-bold underline">Start shopping!</a></p>
+                  <p className="text-emerald-100/40">No orders found yet. <Link to="/products" className="text-emerald-500 font-bold underline">Start shopping!</Link></p>
                 </div>
               ) : (
                 orders.map((order) => (
