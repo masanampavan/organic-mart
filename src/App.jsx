@@ -1,0 +1,45 @@
+import React, { Suspense, lazy } from 'react';
+import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
+import Navbar from './components/Navbar';
+import Cart from './components/Cart';
+import AIAdvisor from './components/AIAdvisor';
+import VoiceController from './components/VoiceController';
+import { CartProvider } from './context/CartContext';
+
+const Home = lazy(() => import('./pages/Home'));
+const Products = lazy(() => import('./pages/Products'));
+const Admin = lazy(() => import('./pages/Admin'));
+const Checkout = lazy(() => import('./pages/Checkout'));
+const Tracking = lazy(() => import('./pages/Tracking'));
+const ProductDetail = lazy(() => import('./pages/ProductDetail'));
+const Profile = lazy(() => import('./pages/Profile'));
+
+function App() {
+  return (
+    <CartProvider>
+      <Router>
+        <div className="min-h-screen bg-dark-900 text-white selection:bg-emerald-500 selection:text-white">
+          <Navbar />
+          <main>
+            <Suspense fallback={<div className="min-h-[60vh]" role="status">Loading...</div>}>
+              <Routes>
+                <Route path="/" element={<Home />} />
+                <Route path="/products" element={<Products />} />
+                <Route path="/product/:id" element={<ProductDetail />} />
+                <Route path="/profile" element={<Profile />} />
+                <Route path="/admin" element={<Admin />} />
+                <Route path="/checkout" element={<Checkout />} />
+                <Route path="/track/:id" element={<Tracking />} />
+              </Routes>
+            </Suspense>
+          </main>
+          <Cart />
+          <AIAdvisor />
+          <VoiceController />
+        </div>
+      </Router>
+    </CartProvider>
+  );
+}
+
+export default App;

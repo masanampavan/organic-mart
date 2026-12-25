@@ -1,0 +1,17 @@
+node_modules/
+dist/
+**/node_modules/
+**/dist/
+server/uploads/*
+!server/uploads/1774109578096-222859801.png
+.DS_Store
+**/.DS_Store
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*

@@ -1,0 +1,177 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  * {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    font-family: 'Outfit', 'Inter', sans-serif;
+    background: #020f0a;
+    color: #f0fdf4;
+    overflow-x: hidden;
+  }
+
+  ::-webkit-scrollbar {
+    width: 6px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: #041810;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: linear-gradient(180deg, #10b981, #f59e0b);
+    border-radius: 3px;
+  }
+}
+
+@layer components {
+  .glass-card {
+    background: rgba(16, 185, 129, 0.05);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border: 1px solid rgba(16, 185, 129, 0.2);
+    border-radius: 16px;
+  }
+
+  .glass-card-gold {
+    background: rgba(245, 158, 11, 0.05);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border: 1px solid rgba(245, 158, 11, 0.25);
+    border-radius: 16px;
+  }
+
+  .glow-btn {
+    position: relative;
+    background: linear-gradient(135deg, #059669, #047857);
+    border: 1px solid rgba(16, 185, 129, 0.5);
+    transition: all 0.3s ease;
+    overflow: hidden;
+  }
+
+  .glow-btn::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, #10b981, #34d399);
+    opacity: 0;
+    transition: opacity 0.3s ease;
+  }
+
+  .glow-btn:hover::before {
+    opacity: 1;
+  }
+
+  .glow-btn:hover {
+    box-shadow: 0 0 30px rgba(16, 185, 129, 0.6), 0 0 60px rgba(16, 185, 129, 0.3);
+    transform: translateY(-2px);
+  }
+
+  .glow-btn span {
+    position: relative;
+    z-index: 1;
+  }
+
+  .gold-btn {
+    background: linear-gradient(135deg, #d97706, #f59e0b);
+    border: 1px solid rgba(245, 158, 11, 0.5);
+    transition: all 0.3s ease;
+  }
+
+  .gold-btn:hover {
+    box-shadow: 0 0 30px rgba(245, 158, 11, 0.6), 0 0 60px rgba(245, 158, 11, 0.3);
+    transform: translateY(-2px);
+    background: linear-gradient(135deg, #f59e0b, #fbbf24);
+  }
+
+  .neon-text {
+    text-shadow: 0 0 20px rgba(16, 185, 129, 0.8), 0 0 40px rgba(16, 185, 129, 0.5);
+  }
+
+  .gold-text {
+    background: linear-gradient(135deg, #f59e0b, #fbbf24, #fcd34d);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .emerald-text {
+    background: linear-gradient(135deg, #10b981, #34d399, #6ee7b7);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .section-padding {
+    padding: 5rem 1rem;
+  }
+
+  .container-custom {
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 0 1.5rem;
+  }
+
+  .product-card {
+    background: rgba(7, 31, 20, 0.8);
+    backdrop-filter: blur(20px);
+    border: 1px solid rgba(16, 185, 129, 0.15);
+    border-radius: 20px;
+    transition: all 0.4s ease;
+    overflow: hidden;
+  }
+
+  .product-card:hover {
+    border-color: rgba(16, 185, 129, 0.5);
+    box-shadow: 0 20px 60px rgba(16, 185, 129, 0.2), 0 0 30px rgba(245, 158, 11, 0.1);
+    transform: translateY(-8px) rotateY(3deg);
+  }
+
+  .floating-btn {
+    position: fixed;
+    z-index: 1000;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.3s ease;
+  }
+
+  .particle {
+    position: absolute;
+    border-radius: 50%;
+    pointer-events: none;
+    animation: float var(--duration, 6s) ease-in-out infinite;
+    animation-delay: var(--delay, 0s);
+  }
+}
+
+@layer utilities {
+  .text-glow-emerald {
+    text-shadow: 0 0 20px rgba(52, 211, 153, 0.6);
+  }
+
+  .text-glow-gold {
+    text-shadow: 0 0 20px rgba(251, 191, 36, 0.6);
+  }
+
+  .bg-dark-gradient {
+    background: linear-gradient(135deg, #020f0a 0%, #041810 30%, #071f14 60%, #0d2b1c 100%);
+  }
+
+  .border-emerald-glow {
+    border: 1px solid rgba(16, 185, 129, 0.3);
+    box-shadow: 0 0 15px rgba(16, 185, 129, 0.1);
+  }
+}
